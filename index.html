@@ -2360,7 +2360,7 @@
             const actualBasic = fullBasic * workedDays + holBasic * contractorHolidays;
             const actualHra = fullHra * workedDays + holHra * contractorHolidays;
             // Conveyance allowance: per-day amount x days actually present (paid holidays not included).
-            // Kept separate from Gross: no PF, no ESI on it; added to net pay.
+            // Kept separate from Gross: no PF on it; ESI from Nov 2026 (company method); added to net pay.
             const specialPerDay = Math.max(0, Number(emp.specialAllowance) || 0);
             const specialAllowance = specialPerDay * workedDays;
             const grossEarned = actualBasic + actualHra;
@@ -2368,7 +2368,10 @@
             // Late rule (monthly): 30 min grace, then late is set off against OT hour-for-hour,
             // the balance late minutes are deducted at (per-day wage / work hours) / 60 per minute.
             const lateGrace = settings.lateGraceMins ?? 30;
-            const lateAfterGrace = Math.max(0, lateMins - lateGrace);
+            let lateAfterGrace = Math.max(0, lateMins - lateGrace);
+            // Company method, from Nov 2026: late after grace is rounded to 1 decimal of an hour
+            // (nearest 6 minutes, 3 rounds up), e.g. 1:15 = 1.3 hr, 0:20 = 0.3 hr. Earlier months keep exact minutes.
+            if (settings.selectedMonthYear >= '2026-11') lateAfterGrace = Math.floor((lateAfterGrace + 3) / 6) * 6;
             const lateOffsetMins = Math.min(lateAfterGrace, otHours * 60);       // late covered by OT
             const lateDeductMins = lateAfterGrace - lateOffsetMins;              // balance late to deduct
             const payOtHours = Math.max(0, (otHours * 60 - lateOffsetMins) / 60); // OT left to pay
@@ -2384,8 +2387,13 @@
             const otAmount = payOtHours * otPerHour;
 
             // Statutory Deductions (PF on Basic, ESI on Gross)
-            const pf = cnt.pfApplicable === false ? 0 : actualBasic * (settings.pfPercent / 100);   // contractor-wise PF rule
-            const esi = cnt.esiApplicable === false ? 0 : (Math.round(grossEarned + 1e-9) + Math.round(otAmount + 1e-9)) * (settings.esiPercent / 100);   // ESI on Gross + OT
+            // Company method, from Nov 2026: PF wage = Basic - late cut; ESI wage = Gross + OT + Conveyance - late cut.
+            const companyWages = settings.selectedMonthYear >= '2026-11';
+            const rup = x => Math.round(x + 1e-9);
+            const pfWage = companyWages ? Math.max(0, rup(actualBasic) - rup(lateDeduction)) : actualBasic;
+            const esiWage = rup(grossEarned) + rup(otAmount) + (companyWages ? rup(specialAllowance) - rup(lateDeduction) : 0);
+            const pf = cnt.pfApplicable === false ? 0 : pfWage * (settings.pfPercent / 100);   // contractor-wise PF rule
+            const esi = cnt.esiApplicable === false ? 0 : Math.max(0, esiWage) * (settings.esiPercent / 100);
             const tax = grossEarned * (settings.taxPercent / 100);
 
             // Total Deductions includes PF, ESI, Tax, Late Deduction and Advance Deduction
@@ -2408,6 +2416,8 @@
                 fullBasic: Math.round(fullBasic),
                 fullHra: Math.round(fullHra),
                 basic: rBasic,
+                pfWage: rup(pfWage),
+                esiWage: Math.max(0, rup(esiWage)),
                 hra: rHra,
                 grossPay: rGross,
                 specialAllowance: rSpecial,       // conveyance allowance amount (field name kept for saved data)
@@ -2664,7 +2674,7 @@
             const card = (t, v, cls, ic) => `<div class="bg-gradient-to-br ${cls} text-white p-4 rounded-2xl shadow-sm"><p class="text-[11px] uppercase font-bold opacity-85"><i class="fa-solid ${ic} mr-1"></i>${t}</p><h3 class="text-xl font-extrabold mt-1">${v}</h3></div>`;
             document.getElementById('rptCards').innerHTML =
                 card('Pay Slips', rows.length, 'from-slate-600 to-slate-800', 'fa-receipt') +
-                card('Gross Earned', inr(sumOf(rows, 'grossPay')), 'from-emerald-500 to-teal-600', 'fa-coins') +
+                card('Basic + HRA', inr(sumOf(rows, 'grossPay')), 'from-emerald-500 to-teal-600', 'fa-coins') +
                 card('OT Payout', inr(sumOf(rows, 'otAmount')), 'from-amber-400 to-orange-500', 'fa-clock') +
                 card('Total Deductions', inr(sumOf(rows, 'totalDeductions')), 'from-rose-500 to-pink-600', 'fa-scissors') +
                 card('Net Payable', inr(sumOf(rows, 'netPay')), 'from-violet-500 to-purple-600', 'fa-indian-rupee-sign');
@@ -2685,17 +2695,17 @@
                     <div class="overflow-x-auto"><table class="w-full text-xs text-left">
                         <thead class="bg-slate-50 text-slate-600 uppercase font-semibold"><tr>
                             <th class="p-3">Month</th><th class="p-3">Employee</th><th class="p-3">Unit</th><th class="p-3">Contractor</th>
-                            <th class="p-3 text-center">Present</th><th class="p-3 text-right text-emerald-700">Gross</th><th class="p-3 text-right text-amber-700">OT (+)</th>
+                            <th class="p-3 text-center">Present</th><th class="p-3 text-right text-emerald-700">Basic + HRA</th><th class="p-3 text-right text-amber-700">OT (+)</th><th class="p-3 text-right text-emerald-700">Gross</th>
                             <th class="p-3 text-right text-sky-700">PF</th><th class="p-3 text-right text-cyan-700">ESI</th><th class="p-3 text-right text-indigo-700">Advance (-)</th><th class="p-3 text-right text-orange-600">Canteen (-)</th><th class="p-3 text-right text-rose-600">Deductions</th>
                             <th class="p-3 text-right text-purple-700">Net Pay</th><th class="p-3 text-center">Slip</th></tr></thead>
                         <tbody class="divide-y divide-slate-100">${gr.map(r => `<tr class="hover:bg-pink-50/40">
                             <td class="p-3">${monthLabel(r.month)}</td><td class="p-3"><b>${r.name}</b><br><span class="text-[10px] text-slate-400 font-mono">${r.id}</span></td>
                             <td class="p-3"><span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-bold text-[10px]">${r.unit}</span></td><td class="p-3">${r.contractor}</td>
-                            <td class="p-3 text-center">${r.presentDays}</td><td class="p-3 text-right">${inr(r.grossPay)}</td><td class="p-3 text-right">${inr(r.otAmount)}</td>
+                            <td class="p-3 text-center">${r.presentDays}</td><td class="p-3 text-right">${inr(r.grossPay)}</td><td class="p-3 text-right">${inr(r.otAmount)}</td><td class="p-3 text-right font-bold">${inr((r.grossPay || 0) + (r.otAmount || 0))}</td>
                             <td class="p-3 text-right">${inr(r.pf)}</td><td class="p-3 text-right">${inr(r.esi)}</td><td class="p-3 text-right">${inr(r.advanceEMI)}</td><td class="p-3 text-right">${inr(r.canteen)}</td><td class="p-3 text-right">${inr(r.totalDeductions)}</td>
                             <td class="p-3 text-right font-extrabold text-purple-700">${inr(r.netPay)}</td>
                             <td class="p-3 text-center"><button onclick="printOneSlip('${r.month}','${r.id}')" class="w-8 h-8 rounded-lg bg-pink-50 text-pink-600 hover:bg-pink-500 hover:text-white transition"><i class="fa-solid fa-print"></i></button></td></tr>`).join('')}
-                        <tr class="bg-slate-50 font-bold"><td class="p-3" colspan="5">Sub Total</td><td class="p-3 text-right">${inr(sumOf(gr,'grossPay'))}</td><td class="p-3 text-right">${inr(sumOf(gr,'otAmount'))}</td>
+                        <tr class="bg-slate-50 font-bold"><td class="p-3" colspan="5">Sub Total</td><td class="p-3 text-right">${inr(sumOf(gr,'grossPay'))}</td><td class="p-3 text-right">${inr(sumOf(gr,'otAmount'))}</td><td class="p-3 text-right">${inr(sumOf(gr,'grossPay') + sumOf(gr,'otAmount'))}</td>
                             <td class="p-3 text-right">${inr(sumOf(gr,'pf'))}</td><td class="p-3 text-right">${inr(sumOf(gr,'esi'))}</td><td class="p-3 text-right">${inr(sumOf(gr,'advanceEMI'))}</td><td class="p-3 text-right">${inr(sumOf(gr,'canteen'))}</td><td class="p-3 text-right">${inr(sumOf(gr,'totalDeductions'))}</td>
                             <td class="p-3 text-right text-purple-700">${inr(sumOf(gr,'netPay'))}</td><td></td></tr>
                         </tbody></table></div></div>`;
@@ -2753,22 +2763,25 @@
                 const isEsi = reportType === 'esi';
                 const list = rows.filter(r => applies(r, isEsi ? 'esiApplicable' : 'pfApplicable'));
                 if (!list.length) return empty(`No ${isEsi ? 'ESI' : 'PF'} data for this selection. Open Payroll Processing for a month to save its data.`);
-                const wage = r => isEsi ? (r.grossPay || 0) + (r.otAmount || 0) : (r.basic || 0);
+                const wage = r => isEsi ? (r.esiWage ?? (r.grossPay || 0) + (r.otAmount || 0)) : (r.pfWage ?? r.basic ?? 0);
+                // Conveyance / late cut are part of the wage only for months saved with the company method
+                const conv = r => r.esiWage === undefined || r.month < '2026-11' ? 0 : (r.specialAllowance || 0);
+                const late = r => r.month < '2026-11' || r.pfWage === undefined ? 0 : (r.lateDeduction || 0);
                 const amt = r => isEsi ? (r.esi || 0) : (r.pf || 0);
                 const tw = list.reduce((a, r) => a + wage(r), 0), ta = list.reduce((a, r) => a + amt(r), 0);
                 const rate = isEsi ? settings.esiPercent : settings.pfPercent;
                 cards.innerHTML = card('Employees Covered', list.length, 'from-slate-600 to-slate-800', 'fa-users') +
-                    card(isEsi ? 'ESI Wages (Gross + OT)' : 'PF Wages (Basic)', inr(tw), 'from-emerald-500 to-teal-600', 'fa-coins') +
+                    card(isEsi ? 'ESI Wages' : 'PF Wages', inr(tw), 'from-emerald-500 to-teal-600', 'fa-coins') +
                     card(`${isEsi ? 'ESI' : 'PF'} Deducted (${rate}%)`, inr(ta), isEsi ? 'from-cyan-500 to-sky-600' : 'from-sky-500 to-blue-600', isEsi ? 'fa-hospital' : 'fa-shield-halved');
                 const head = isEsi
-                    ? ['S.No', 'Month', 'Emp ID', 'Employee Name', 'Unit', 'Contractor', 'Paid Days', 'Gross', 'OT Amount', 'ESI Wages', `ESI ${rate}%`]
-                    : ['S.No', 'Month', 'Emp ID', 'Employee Name', 'Unit', 'Contractor', 'Paid Days', 'Gross', 'PF Wages (Basic)', `PF ${rate}%`];
+                    ? ['S.No', 'Month', 'Emp ID', 'Employee Name', 'Unit', 'Contractor', 'Paid Days', 'Gross', 'OT Amount', 'Conveyance', 'Late Cut', 'ESI Wages', `ESI ${rate}%`]
+                    : ['S.No', 'Month', 'Emp ID', 'Employee Name', 'Unit', 'Contractor', 'Paid Days', 'Gross', 'Late Cut', 'PF Wages', `PF ${rate}%`];
                 const body = list.map((r, i) => {
                     const first = [i + 1, monthLabel(r.month), r.id, `<b>${r.name}</b>`, r.unit, r.contractor, r.presentDays, inr(r.grossPay)];
-                    return isEsi ? first.concat([inr(r.otAmount), inr(wage(r)), `<b>${inr(amt(r))}</b>`]) : first.concat([inr(wage(r)), `<b>${inr(amt(r))}</b>`]);
+                    return first.concat(isEsi ? [inr(r.otAmount), inr(conv(r)), inr(late(r))] : [inr(late(r))], [inr(wage(r)), `<b>${inr(amt(r))}</b>`]);
                 });
                 const foot = ['', 'TOTAL', '', `${list.length} employees`, '', '', '', inr(sumOf(list, 'grossPay'))]
-                    .concat(isEsi ? [inr(sumOf(list, 'otAmount')), inr(tw), inr(ta)] : [inr(tw), inr(ta)]);
+                    .concat(isEsi ? [inr(sumOf(list, 'otAmount')), inr(list.reduce((a, r) => a + conv(r), 0))] : [], [inr(list.reduce((a, r) => a + late(r), 0)), inr(tw), inr(ta)]);
                 box.innerHTML = gridTable(`${isEsi ? 'ESI' : 'PF'} Report - ${period}`, isEsi ? 'from-cyan-500 to-sky-600' : 'from-sky-500 to-blue-600', head, body, foot);
                 return;
             }
