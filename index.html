@@ -26,7 +26,7 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
         /* Coloured sidebar modules v2 */
         #nav-dashboard{--c:#14b8a6;--c2:#0ea5e9} #nav-contractors{--c:#3b82f6;--c2:#6366f1} #nav-employees{--c:#8b5cf6;--c2:#d946ef}
-        #nav-advances{--c:#6366f1;--c2:#8b5cf6} #nav-attendance{--c:#f43f5e;--c2:#fb7185} #nav-payroll{--c:#10b981;--c2:#14b8a6}
+        #nav-advances{--c:#6366f1;--c2:#8b5cf6} #nav-attendance{--c:#f43f5e;--c2:#fb7185} #nav-lateentry{--c:#d97706;--c2:#f59e0b} #nav-payroll{--c:#10b981;--c2:#14b8a6}
         #nav-slips{--c:#f97316;--c2:#f59e0b} #nav-resigned{--c:#64748b;--c2:#e11d48} #nav-reports{--c:#ec4899;--c2:#a855f7} #nav-clientadmin{--c:#06b6d4;--c2:#3b82f6} #nav-softwareadmin{--c:#f59e0b;--c2:#ef4444}
         aside{background:linear-gradient(180deg,#e0f2fe 0%,#dbeafe 100%) !important;border-color:#bfdbfe !important;color:#1e3a8a !important}
         aside > div{background:transparent !important;border-color:#bfdbfe !important}
@@ -102,6 +102,21 @@
         main table thead th:nth-child(15){background:#475569 !important}
         main table tbody td:nth-child(15){background-color:color-mix(in srgb,#475569 6%,#fff)}
         main table tbody tr:nth-child(even) td{filter:brightness(.985)}
+        /* Late Entry grid: compact day boxes, Sundays shaded */
+        #view-lateentry table th, #view-lateentry table td{padding:4px 4px !important;min-width:0 !important}
+        #view-lateentry thead th{background:#334155 !important}
+        #view-lateentry thead th.sun{background:#e11d48 !important}
+        #view-lateentry thead th.tot{background:#d97706 !important}
+        #view-lateentry tbody td{background-color:#fff !important}
+        #view-lateentry tbody td:first-child{background-color:#f0f9ff !important;padding:6px 10px !important}
+        #view-lateentry tbody td.sun{background-color:#ffe4e6 !important}
+        #view-lateentry tbody td.tot{background-color:#fffbeb !important}
+        #view-lateentry .ld{width:38px;height:30px;text-align:center;font-weight:700;font-size:12px;border-radius:6px;border:1.5px solid #e2e8f0;background:#fff;color:#b45309;outline:none}
+        #view-lateentry .ld.sun{background:#fff1f2;border-color:#fda4af}
+        #view-lateentry .ld:disabled{background:#f8fafc;color:#94a3b8;cursor:not-allowed}
+        #view-lateentry .ld.sun:disabled{background:#ffe4e6}
+        #view-lateentry .ld.has{color:#b45309;background:#fef3c7;border-color:#fcd34d}
+        #view-lateentry .ld:focus{border-color:#f59e0b;box-shadow:0 0 0 2px #fde68a}
         /* Frozen layout: table scrolls inside its own box (header row + first column stay fixed, side scrollbar always on screen) */
         main .overflow-x-auto{overflow:auto !important;overscroll-behavior:contain}
         main .overflow-x-auto > table > tbody > tr > td:first-child{position:sticky;left:0;z-index:2;box-shadow:2px 0 4px -2px rgba(0,0,0,.15)}
@@ -192,6 +207,10 @@
                 <button onclick="switchTab('attendance')" id="nav-attendance" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold rounded-xl text-slate-300 hover:bg-slate-700 hover:text-white transition">
                     <i class="fa-solid fa-calendar-days text-base w-5"></i>
                     <span>Attendance, LOP & OT Hours</span>
+                </button>
+                <button onclick="switchTab('lateentry')" id="nav-lateentry" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold rounded-xl text-slate-300 hover:bg-slate-700 hover:text-white transition">
+                    <i class="fa-solid fa-user-clock text-base w-5"></i>
+                    <span>Late Entry (Daily)</span>
                 </button>
                 <button onclick="switchTab('payroll')" id="nav-payroll" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold rounded-xl text-slate-300 hover:bg-slate-700 hover:text-white transition">
                     <i class="fa-solid fa-calculator text-base w-5"></i>
@@ -494,6 +513,39 @@
                                     </tr>
                                 </thead>
                                 <tbody id="attendanceTableBody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- LATE ENTRY (DAILY) -->
+                <section id="view-lateentry" class="space-y-2 hidden">
+                    <div class="month-cal"></div>
+                    <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-2">
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <h3 class="font-bold text-slate-800 text-sm whitespace-nowrap">Daily Late Minutes</h3>
+                            <span class="text-[11px] text-slate-500">Type minutes late for each day (e.g. 15). Month total goes to Attendance &amp; Payroll.</span>
+                            <span class="inline-flex items-center gap-1 text-[11px] text-slate-600"><span class="w-3 h-3 rounded bg-rose-200 border border-rose-300 inline-block"></span>Sunday</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1 shrink-0">
+                                <i class="fa-solid fa-building text-sky-600 text-xs"></i>
+                                <select id="lateUnitFilter" onchange="renderLateEntry()" class="bg-transparent text-xs font-bold text-sky-800 outline-none cursor-pointer"><option value="ALL">All Units</option><option value="Unit 1">Unit 1</option><option value="Unit 2">Unit 2</option><option value="Unit 3">Unit 3</option><option value="Unit 4">Unit 4</option></select>
+                            </div>
+                            <div class="flex items-center gap-2 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1 shrink-0">
+                                <i class="fa-solid fa-handshake text-indigo-600 text-xs"></i>
+                                <select id="lateCntFilter" onchange="renderLateEntry()" class="bg-transparent text-xs font-bold text-indigo-800 outline-none cursor-pointer max-w-[180px]"><option value="ALL">All Contractors</option></select>
+                            </div>
+                            <button id="lateEditBtn" onclick="lateEdit()" class="bg-gradient-to-r from-amber-500 to-orange-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap shadow"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit</button>
+                            <button id="lateSaveBtn" onclick="lateSave()" class="hidden bg-gradient-to-r from-emerald-500 to-green-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap shadow"><i class="fa-solid fa-floppy-disk mr-1"></i>Save</button>
+                            <button id="lateCancelBtn" onclick="lateCancel()" class="hidden bg-rose-50 text-rose-600 border border-rose-200 text-xs px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap"><i class="fa-solid fa-xmark mr-1"></i>Cancel</button>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead><tr id="lateHeadRow"></tr></thead>
+                                <tbody id="lateTableBody"></tbody>
                             </table>
                         </div>
                     </div>
@@ -1094,10 +1146,10 @@
 
         // ================= LOGIN & USER ROLES =================
         const ROLES = {
-            vendor:     { label: 'Software Admin', tabs: ['dashboard','contractors','employees','resigned','advances','attendance','payroll','reports','clientadmin','softwareadmin'] },
-            admin:      { label: 'Admin',                    tabs: ['dashboard','contractors','employees','resigned','advances','attendance','payroll','reports','clientadmin'] },
-            supervisor: { label: 'Payroll Supervisor',       tabs: ['dashboard','contractors','employees','resigned','advances','attendance','payroll','reports'] },
-            operator:   { label: 'Attendance Operator',      tabs: ['dashboard','attendance','reports'] }
+            vendor:     { label: 'Software Admin', tabs: ['dashboard','contractors','employees','resigned','advances','attendance','lateentry','payroll','reports','clientadmin','softwareadmin'] },
+            admin:      { label: 'Admin',                    tabs: ['dashboard','contractors','employees','resigned','advances','attendance','lateentry','payroll','reports','clientadmin'] },
+            supervisor: { label: 'Payroll Supervisor',       tabs: ['dashboard','contractors','employees','resigned','advances','attendance','lateentry','payroll','reports'] },
+            operator:   { label: 'Attendance Operator',      tabs: ['dashboard','attendance','lateentry','reports'] }
         };
         let currentUser = null;
         let userList = [];   // login users from Supabase (admins see everyone, others only themselves)
@@ -1310,7 +1362,7 @@
         }
 
         // ===== MONTH-WISE ATTENDANCE STORAGE =====
-        const ATT_FIELDS = ['workedDays', 'paidHol', 'lopDays', 'lateMinutes', 'otHours', 'canteenTokens'];
+        const ATT_FIELDS = ['workedDays', 'paidHol', 'lopDays', 'lateMinutes', 'lateDaily', 'otHours', 'canteenTokens'];
         function stashEmpMonth(e, m) {
             e.att = e.att || {};
             const rec = {}; ATT_FIELDS.forEach(k => { if (e[k] !== undefined && e[k] !== null) rec[k] = e[k]; });
@@ -1319,7 +1371,7 @@
         function loadEmpMonth(e, m) {
             const rec = (e.att && e.att[m]) || {};
             e.workedDays = rec.workedDays;   // undefined = full working days
-            e.paidHol = rec.paidHol || 0; e.lopDays = rec.lopDays || 0; e.lateMinutes = rec.lateMinutes || 0; e.otHours = rec.otHours || 0; e.canteenTokens = rec.canteenTokens || 0;
+            e.paidHol = rec.paidHol || 0; e.lateDaily = rec.lateDaily ? { ...rec.lateDaily } : undefined; e.lopDays = rec.lopDays || 0; e.lateMinutes = rec.lateMinutes || 0; e.otHours = rec.otHours || 0; e.canteenTokens = rec.canteenTokens || 0;
         }
         function monthHasData(m) {
             return employees.some(e => e.att && e.att[m] && Object.keys(e.att[m]).length) || !!getHistory()[m];
@@ -1351,6 +1403,7 @@
             document.querySelectorAll('.month-cal').forEach(el => el.innerHTML = html);
         }
         function selectMonth(m) {
+            if (typeof lateEditMode !== 'undefined' && lateEditMode) { showToast("Please Save or Cancel late entry before changing month.", "danger"); return; }
             if (typeof attEditMode !== 'undefined' && attEditMode) { showToast("Please Save or Cancel attendance before changing month.", "danger"); return; }
             document.getElementById('globalMonthYear').value = m;
             handleMonthYearChange();
@@ -1391,6 +1444,7 @@
             renderSelectedPaySlip();
             try { renderContractorsGrid(); } catch (e) {}
             renderMonthCalendars();
+            renderLateEntry();
             showToast(`Payroll month: ${monthLabel(settings.selectedMonthYear)}`, "info");
         }
 
@@ -1416,15 +1470,17 @@
             .observe(document.querySelector('main') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
         function switchTab(tabId) {
+            if (typeof lateEditMode !== 'undefined' && lateEditMode && tabId !== 'lateentry') { lateCancel(true); showToast('Late Entry edit cancelled (not saved).', 'info'); }
             if (tabId === 'slips') { reportType = 'slip'; tabId = 'reports'; }
             if (!canAccess(tabId)) { showToast("You don't have access to this module.", "danger"); return; }
-            const tabs = ['dashboard', 'contractors', 'employees', 'resigned', 'advances', 'attendance', 'payroll', 'reports', 'clientadmin', 'softwareadmin'];
+            const tabs = ['dashboard', 'contractors', 'employees', 'resigned', 'advances', 'attendance', 'lateentry', 'payroll', 'reports', 'clientadmin', 'softwareadmin'];
             const titles = {
                 'dashboard': 'Dashboard Overview',
                 'contractors': 'Contractor Rules & OT Rates',
                 'employees': 'Employee Master (Unit & Contractor Wise)',
                 'advances': 'Salary Advances & Deductions',
                 'attendance': 'Monthly Attendance, LOP & OT Hours',
+                'lateentry': 'Late Entry - Daily Late Minutes',
                 'payroll': 'Payroll Statement (60% Basic, PF, ESI, OT & Advance)',
                 'slips': 'Salary Slip Generator',
                 'resigned': 'Resigned Employees',
@@ -1447,7 +1503,8 @@
 
             document.getElementById('pageTitle').innerText = titles[tabId];
             
-            if (tabId === 'attendance' || tabId === 'payroll') renderMonthCalendars();
+            if (tabId === 'attendance' || tabId === 'payroll' || tabId === 'lateentry') renderMonthCalendars();
+            if (tabId === 'lateentry') renderLateEntry();
             if (tabId === 'dashboard') renderDashboard();
             if (tabId === 'clientadmin') renderCanteenRates();
             if (tabId === 'resigned') renderResignedList();
@@ -1507,7 +1564,7 @@
                 filterSelect.innerHTML += `<option value="${c.id}">${c.name}</option>`;
             });
             // same contractor filter on Attendance and Payroll (keep current choice)
-            ['attCntFilter', 'payCntFilter'].forEach(id => {
+            ['attCntFilter', 'payCntFilter', 'lateCntFilter'].forEach(id => {
                 const el = document.getElementById(id); if (!el) return;
                 const cur = el.value || 'ALL';
                 el.innerHTML = '<option value="ALL">All Contractors</option>' + contractors.map(c => `<option value="${c.id}">${escHtml(c.name)}</option>`).join('');
@@ -2115,6 +2172,94 @@
             }
         }
 
+        // ===== LATE ENTRY (DAILY) =====
+        // Daily late minutes per employee per day: emp.lateDaily = { "1": 15, "5": 30, ... } for the selected month.
+        // Month total = sum, saved into emp.lateMinutes, so Attendance and Payroll use it as before.
+        let lateEditMode = false, lateDraft = null;
+        function hasLateDaily(e) { return !!(e && e.lateDaily && Object.values(e.lateDaily).some(v => Number(v) > 0)); }
+        const lateSum = d => Object.values(d || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+        function lateList() {
+            const uf = (document.getElementById('lateUnitFilter') || {}).value || 'ALL';
+            const cf = (document.getElementById('lateCntFilter') || {}).value || 'ALL';
+            return employees.filter(e => (uf === 'ALL' || e.unit === uf) && (cf === 'ALL' || e.contractorId === cf) && isEmpActive(e));
+        }
+        function renderLateEntry() {
+            const head = document.getElementById('lateHeadRow'), tb = document.getElementById('lateTableBody'); if (!head || !tb) return;
+            const [y, mo] = settings.selectedMonthYear.split('-').map(Number);
+            const days = new Date(y, mo, 0).getDate();
+            const isSun = d => new Date(y, mo - 1, d).getDay() === 0;
+            head.innerHTML = '<th style="text-align:left;min-width:170px !important">Employee</th><th class="tot" style="min-width:64px !important">Total</th>'
+                + Array.from({ length: days }, (_, i) => `<th class="${isSun(i + 1) ? 'sun' : ''}" title="${isSun(i + 1) ? 'Sunday' : ''}">${i + 1}</th>`).join('');
+            const list = lateList();
+            if (!list.length) { tb.innerHTML = `<tr><td colspan="${days + 2}" class="p-6 text-center text-slate-400">No employees for this Unit / Contractor.</td></tr>`; return; }
+            tb.innerHTML = list.map(e => {
+                const d = (lateEditMode ? lateDraft[e.id] : e.lateDaily) || {};
+                const cells = Array.from({ length: days }, (_, i) => {
+                    const day = i + 1, v = d[day] ? d[day] : '';
+                    return `<td class="${isSun(day) ? 'sun' : ''}"><input class="ld ${isSun(day) ? 'sun' : ''} ${v ? 'has' : ''}" inputmode="numeric" maxlength="3" value="${v}" data-emp="${e.id}" data-day="${day}"
+                        ${lateEditMode ? '' : 'disabled'} onfocus="this.select()" oninput="lateInput(this)" onkeydown="lateKey(event, this)"></td>`;
+                }).join('');
+                const total = hasLateDaily({ lateDaily: d }) ? lateSum(d) : (e.lateMinutes || 0);
+                const fromMonthly = !hasLateDaily({ lateDaily: d }) && e.lateMinutes > 0;
+                return `<tr data-row="${e.id}"><td><p class="font-bold text-slate-800 whitespace-nowrap">${e.name}</p><span class="text-[10px] text-slate-400 font-mono">${e.id} · ${e.unit}</span></td>
+                    <td class="tot font-extrabold text-amber-700 text-center" data-out="total" title="${fromMonthly ? 'Monthly total typed in Attendance (no daily entries yet)' : 'Sum of daily late minutes'}">${fmtHM(total)}${fromMonthly ? '<p class="text-[8px] font-normal text-slate-400">from Attendance</p>' : ''}</td>${cells}</tr>`;
+            }).join('');
+        }
+        function lateSetMode(on) {
+            lateEditMode = on;
+            document.getElementById('lateEditBtn').classList.toggle('hidden', on);
+            document.getElementById('lateSaveBtn').classList.toggle('hidden', !on);
+            document.getElementById('lateCancelBtn').classList.toggle('hidden', !on);
+        }
+        function lateEdit() {
+            if (typeof attEditMode !== 'undefined' && attEditMode) return showToast('Please Save or Cancel Attendance first.', 'danger');
+            lateDraft = {};
+            employees.forEach(e => { lateDraft[e.id] = { ...(e.lateDaily || {}) }; });
+            lateSetMode(true); renderLateEntry();
+            const first = document.querySelector('#lateTableBody .ld'); if (first) first.focus();
+            showToast('Edit mode ON. Type minutes late, then click Save.', 'info');
+        }
+        function lateInput(el) {
+            el.value = el.value.replace(/[^0-9]/g, '').slice(0, 3);
+            const d = lateDraft[el.dataset.emp] = lateDraft[el.dataset.emp] || {};
+            const v = parseInt(el.value, 10);
+            if (v > 0) d[el.dataset.day] = v; else delete d[el.dataset.day];
+            el.classList.toggle('has', v > 0);
+            const cell = document.querySelector(`#lateTableBody tr[data-row="${el.dataset.emp}"] [data-out="total"]`);
+            if (cell) cell.textContent = fmtHM(lateSum(d));
+        }
+        // Enter / arrows move between boxes (Enter = next day, then next employee)
+        function lateKey(ev, el) {
+            const row = [...el.closest('tr').querySelectorAll('.ld')], i = row.indexOf(el);
+            const rows = [...document.querySelectorAll('#lateTableBody tr')], r = rows.indexOf(el.closest('tr'));
+            let next = null;
+            if (ev.key === 'Enter' || ev.key === 'ArrowRight' && el.selectionStart === el.value.length) next = row[i + 1] || (rows[r + 1] && rows[r + 1].querySelector('.ld'));
+            else if (ev.key === 'ArrowLeft' && el.selectionStart === 0) next = row[i - 1];
+            else if (ev.key === 'ArrowDown') next = rows[r + 1] && rows[r + 1].querySelectorAll('.ld')[i];
+            else if (ev.key === 'ArrowUp') next = rows[r - 1] && rows[r - 1].querySelectorAll('.ld')[i];
+            else return;
+            ev.preventDefault(); if (next) next.focus();
+        }
+        function lateSave() {
+            let changed = 0;
+            employees.forEach(e => {
+                const d = lateDraft[e.id] || {};
+                const had = hasLateDaily(e), now = Object.keys(d).length > 0;
+                if (!had && !now) return;                  // untouched employee: keep monthly total from Attendance
+                e.lateDaily = now ? { ...d } : undefined;
+                e.lateMinutes = lateSum(d);
+                changed++;
+            });
+            lateDraft = null; lateSetMode(false);
+            saveEmployeesToStorage();
+            renderLateEntry(); renderAttendanceList(); processPayroll(); renderDashboard();
+            showToast(`Late entry saved (${changed} employee${changed === 1 ? '' : 's'}). Totals sent to Attendance & Payroll.`, 'success');
+        }
+        function lateCancel(silent) {
+            lateDraft = null; lateSetMode(false); renderLateEntry();
+            if (!silent) showToast('Changes cancelled.', 'info');
+        }
+
         // ===== LATE TIME FORMAT (H : MIN) =====
         // "2.3" -> 2 H 03 MIN, "2.30" -> 2 H 30 MIN, "2:05" also accepted, "2" -> 2 H 00 MIN, "0.45" -> 45 MIN.
         function parseHM(text) {
@@ -2152,8 +2297,8 @@
 
             // Late time: typed as H.MM (2.3 = 2 H 03 MIN, 2.30 = 2 H 30 MIN), stored as total minutes
             const lateInp = emp =>
-                `<input type="text" inputmode="decimal" value="${fmtHM(emp.lateMinutes)}" data-emp="${emp.id}" data-col="2" data-field="lateMinutes" title="Type hours.minutes, e.g. 1.34 = 1:34 (1 hour 34 minutes)"
-                    ${attEditMode ? '' : 'disabled'} onfocus="this.value=editHM(employees.find(x=>x.id===this.dataset.emp).lateMinutes);this.defaultValue='';this.select()" onblur="if(this.value===editHM(employees.find(x=>x.id===this.dataset.emp).lateMinutes))this.value=fmtHM(employees.find(x=>x.id===this.dataset.emp).lateMinutes)" onkeydown="attKey(event, this)" onchange="attChange(this)"
+                `<input type="text" inputmode="decimal" value="${fmtHM(emp.lateMinutes)}" data-emp="${emp.id}" data-col="2" data-field="lateMinutes" title="${hasLateDaily(emp) ? 'Total from Late Entry (Daily) - edit it there' : 'Type hours.minutes, e.g. 1.34 = 1:34 (1 hour 34 minutes)'}"
+                    ${attEditMode && !hasLateDaily(emp) ? '' : 'disabled'} onfocus="this.value=editHM(employees.find(x=>x.id===this.dataset.emp).lateMinutes);this.defaultValue='';this.select()" onblur="if(this.value===editHM(employees.find(x=>x.id===this.dataset.emp).lateMinutes))this.value=fmtHM(employees.find(x=>x.id===this.dataset.emp).lateMinutes)" onkeydown="attKey(event, this)" onchange="attChange(this)"
                     class="att-in w-20 disabled:bg-slate-100 disabled:border-slate-200 disabled:cursor-not-allowed bg-white border-2 border-amber-300 text-amber-700 rounded-lg p-1.5 text-center font-bold focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">`;
 
             const uf = (document.getElementById('attUnitFilter') || {}).value || 'ALL';
@@ -2200,7 +2345,7 @@
             document.getElementById('attEditBtn').classList.toggle('hidden', on);
             document.getElementById('attSaveBtn').classList.toggle('hidden', !on);
             document.getElementById('attCancelBtn').classList.toggle('hidden', !on);
-            document.querySelectorAll('#attendanceTableBody .att-in').forEach(i => i.disabled = !on);
+            document.querySelectorAll('#attendanceTableBody .att-in').forEach(i => { const e = i.dataset.field === 'lateMinutes' && employees.find(x => x.id === i.dataset.emp); i.disabled = !on || (e && hasLateDaily(e)); });
         }
         function attEdit() {
             attBackup = JSON.stringify(employees);
@@ -2318,6 +2463,7 @@
                 e.workedDays = undefined;
                 e.canteenTokens = 0;
                 e.paidHol = 0;
+                e.lateDaily = undefined;
                 e.lateMinutes = 0;
                 e.otHours = 0;
             });

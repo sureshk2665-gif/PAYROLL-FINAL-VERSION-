@@ -42,11 +42,18 @@ DATA:
 - Late time: typed as H.MM (2.3 = 2h03, 2.30 = 2h30), shown as H:MM (2:34), stored in minutes.
   Monthly rule: late − 30 min grace, then set off against OT hour-for-hour;
   balance late minutes deducted at (per-day wage ÷ contractor work hours ÷ 60) per minute.
+- Late Entry (Daily) screen: minutes late typed per employee per day (emp.att[month].lateDaily
+  = {day: minutes}); Sundays shaded. Saving puts the month total into lateMinutes, so Attendance
+  shows it read-only and Payroll uses it. Employees with no daily entries keep the monthly
+  late typed in Attendance.
+- From Nov 2026 (company method): late after grace rounded to nearest 6 minutes; PF wage =
+  Basic − late cut; ESI wage = Gross + OT + Conveyance − late cut. Earlier months unchanged.
 - OT: set PER EMPLOYEE in Add/Edit Employee — "OT Rate" (1x/1.5x/2x on contractor's
   Basic/Gross hourly) or "OT (Per Hour)" fixed amount. Employees without their own setting
   use the contractor's old setting.
 - Conveyance Allowance per day (employee field "specialAllowance") × present days
-  (paid holidays not counted). NOT part of Gross, NO PF, NO ESI; added to net pay;
+  (paid holidays not counted). NOT part of Gross, NO PF; ESI only from Nov 2026 (see above);
+  added to net pay;
   shown on payslip only for employees who get it; own "Conveyance (+)" payroll column.
 - PF on Basic (if contractor PF applicable). ESI on Gross + OT (if contractor ESI applicable).
 - Canteen: tokens per employee per month × UNIT-wise token price (Admin screen).
