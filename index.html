@@ -103,15 +103,19 @@
         main table tbody td:nth-child(15){background-color:color-mix(in srgb,#475569 6%,#fff)}
         main table tbody tr:nth-child(even) td{filter:brightness(.985)}
         /* Late Entry grid: compact day boxes, Sundays shaded */
-        #view-lateentry table th, #view-lateentry table td{padding:4px 4px !important;min-width:0 !important}
+        /* fixed layout: all 28-31 day columns share the screen width equally, no side scrolling */
+        #view-lateentry table{table-layout:fixed}
+        #view-lateentry table th, #view-lateentry table td{padding:3px 1px !important;min-width:0 !important;font-size:11px}
+        #view-lateentry table th.emp{width:150px;padding-left:8px !important}
+        #view-lateentry table th.tot{width:50px}
         #view-lateentry thead th{background:#334155 !important}
         #view-lateentry thead th.sun{background:#e11d48 !important}
         #view-lateentry thead th.tot{background:#d97706 !important}
         #view-lateentry tbody td{background-color:#fff !important}
-        #view-lateentry tbody td:first-child{background-color:#f0f9ff !important;padding:6px 10px !important}
+        #view-lateentry tbody td:first-child{background-color:#f0f9ff !important;padding:5px 8px !important;overflow:hidden;text-overflow:ellipsis}
         #view-lateentry tbody td.sun{background-color:#ffe4e6 !important}
         #view-lateentry tbody td.tot{background-color:#fffbeb !important}
-        #view-lateentry .ld{width:38px;height:30px;text-align:center;font-weight:700;font-size:12px;border-radius:6px;border:1.5px solid #e2e8f0;background:#fff;color:#b45309;outline:none}
+        #view-lateentry .ld{width:100%;min-width:0;height:28px;padding:0;text-align:center;font-weight:700;font-size:11px;border-radius:5px;border:1.5px solid #e2e8f0;background:#fff;color:#b45309;outline:none}
         #view-lateentry .ld.sun{background:#fff1f2;border-color:#fda4af}
         #view-lateentry .ld:disabled{background:#f8fafc;color:#94a3b8;cursor:not-allowed}
         #view-lateentry .ld.sun:disabled{background:#ffe4e6}
@@ -2188,7 +2192,7 @@
             const [y, mo] = settings.selectedMonthYear.split('-').map(Number);
             const days = new Date(y, mo, 0).getDate();
             const isSun = d => new Date(y, mo - 1, d).getDay() === 0;
-            head.innerHTML = '<th style="text-align:left;min-width:170px !important">Employee</th><th class="tot" style="min-width:64px !important">Total</th>'
+            head.innerHTML = '<th class="emp" style="text-align:left">Employee</th><th class="tot">Total</th>'
                 + Array.from({ length: days }, (_, i) => `<th class="${isSun(i + 1) ? 'sun' : ''}" title="${isSun(i + 1) ? 'Sunday' : ''}">${i + 1}</th>`).join('');
             const list = lateList();
             if (!list.length) { tb.innerHTML = `<tr><td colspan="${days + 2}" class="p-6 text-center text-slate-400">No employees for this Unit / Contractor.</td></tr>`; return; }
@@ -2201,7 +2205,7 @@
                 }).join('');
                 const total = hasLateDaily({ lateDaily: d }) ? lateSum(d) : (e.lateMinutes || 0);
                 const fromMonthly = !hasLateDaily({ lateDaily: d }) && e.lateMinutes > 0;
-                return `<tr data-row="${e.id}"><td><p class="font-bold text-slate-800 whitespace-nowrap">${e.name}</p><span class="text-[10px] text-slate-400 font-mono">${e.id} · ${e.unit}</span></td>
+                return `<tr data-row="${e.id}"><td><p class="font-bold text-slate-800 whitespace-nowrap overflow-hidden text-ellipsis" title="${e.name}">${e.name}</p><span class="text-[10px] text-slate-400 font-mono">${e.id} · ${e.unit}</span></td>
                     <td class="tot font-extrabold text-amber-700 text-center" data-out="total" title="${fromMonthly ? 'Monthly total typed in Attendance (no daily entries yet)' : 'Sum of daily late minutes'}">${fmtHM(total)}${fromMonthly ? '<p class="text-[8px] font-normal text-slate-400">from Attendance</p>' : ''}</td>${cells}</tr>`;
             }).join('');
         }
