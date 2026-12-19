@@ -2181,7 +2181,10 @@
         // Month total = sum, saved into emp.lateMinutes, so Attendance and Payroll use it as before.
         let lateEditMode = false, lateDraft = null;
         function hasLateDaily(e) { return !!(e && e.lateDaily && Object.values(e.lateDaily).some(v => Number(v) > 0)); }
-        const lateSum = d => Object.values(d || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+        // Sunday is a holiday: late minutes on a Sunday are never counted or kept
+        const lateNoSun = d => { const o = {}; const [y, mo] = settings.selectedMonthYear.split('-').map(Number);
+            Object.keys(d || {}).forEach(k => { if (new Date(y, mo - 1, Number(k)).getDay() !== 0) o[k] = d[k]; }); return o; };
+        const lateSum = d => Object.values(lateNoSun(d)).reduce((a, v) => a + (Number(v) || 0), 0);
         function lateList() {
             const uf = (document.getElementById('lateUnitFilter') || {}).value || 'ALL';
             const cf = (document.getElementById('lateCntFilter') || {}).value || 'ALL';
@@ -2199,9 +2202,9 @@
             tb.innerHTML = list.map(e => {
                 const d = (lateEditMode ? lateDraft[e.id] : e.lateDaily) || {};
                 const cells = Array.from({ length: days }, (_, i) => {
-                    const day = i + 1, v = d[day] ? d[day] : '';
+                    const day = i + 1, v = !isSun(day) && d[day] ? d[day] : '';   // Sunday = holiday: no late minutes
                     return `<td class="${isSun(day) ? 'sun' : ''}"><input class="ld ${isSun(day) ? 'sun' : ''} ${v ? 'has' : ''}" inputmode="numeric" maxlength="3" value="${v}" data-emp="${e.id}" data-day="${day}"
-                        ${lateEditMode ? '' : 'disabled'} onfocus="this.select()" oninput="lateInput(this)" onkeydown="lateKey(event, this)"></td>`;
+                        ${lateEditMode && !isSun(day) ? '' : 'disabled'} onfocus="this.select()" oninput="lateInput(this)" onkeydown="lateKey(event, this)"></td>`;
                 }).join('');
                 const total = hasLateDaily({ lateDaily: d }) ? lateSum(d) : (e.lateMinutes || 0);
                 const fromMonthly = !hasLateDaily({ lateDaily: d }) && e.lateMinutes > 0;
@@ -2218,9 +2221,9 @@
         function lateEdit() {
             if (typeof attEditMode !== 'undefined' && attEditMode) return showToast('Please Save or Cancel Attendance first.', 'danger');
             lateDraft = {};
-            employees.forEach(e => { lateDraft[e.id] = { ...(e.lateDaily || {}) }; });
+            employees.forEach(e => { lateDraft[e.id] = lateNoSun(e.lateDaily); });
             lateSetMode(true); renderLateEntry();
-            const first = document.querySelector('#lateTableBody .ld'); if (first) first.focus();
+            const first = document.querySelector('#lateTableBody .ld:not(:disabled)'); if (first) first.focus();
             showToast('Edit mode ON. Type minutes late, then click Save.', 'info');
         }
         function lateInput(el) {
@@ -2234,20 +2237,20 @@
         }
         // Enter / arrows move between boxes (Enter = next day, then next employee)
         function lateKey(ev, el) {
-            const row = [...el.closest('tr').querySelectorAll('.ld')], i = row.indexOf(el);
+            const row = [...el.closest('tr').querySelectorAll('.ld:not(:disabled)')], i = row.indexOf(el);
             const rows = [...document.querySelectorAll('#lateTableBody tr')], r = rows.indexOf(el.closest('tr'));
             let next = null;
-            if (ev.key === 'Enter' || ev.key === 'ArrowRight' && el.selectionStart === el.value.length) next = row[i + 1] || (rows[r + 1] && rows[r + 1].querySelector('.ld'));
+            if (ev.key === 'Enter' || ev.key === 'ArrowRight' && el.selectionStart === el.value.length) next = row[i + 1] || (rows[r + 1] && rows[r + 1].querySelector('.ld:not(:disabled)'));
             else if (ev.key === 'ArrowLeft' && el.selectionStart === 0) next = row[i - 1];
-            else if (ev.key === 'ArrowDown') next = rows[r + 1] && rows[r + 1].querySelectorAll('.ld')[i];
-            else if (ev.key === 'ArrowUp') next = rows[r - 1] && rows[r - 1].querySelectorAll('.ld')[i];
+            else if (ev.key === 'ArrowDown') next = rows[r + 1] && rows[r + 1].querySelector(`.ld[data-day="${el.dataset.day}"]`);
+            else if (ev.key === 'ArrowUp') next = rows[r - 1] && rows[r - 1].querySelector(`.ld[data-day="${el.dataset.day}"]`);
             else return;
-            ev.preventDefault(); if (next) next.focus();
+            ev.preventDefault(); if (next && !next.disabled) next.focus();
         }
         function lateSave() {
             let changed = 0;
             employees.forEach(e => {
-                const d = lateDraft[e.id] || {};
+                const d = lateNoSun(lateDraft[e.id]);
                 const had = hasLateDaily(e), now = Object.keys(d).length > 0;
                 if (!had && !now) return;                  // untouched employee: keep monthly total from Attendance
                 e.lateDaily = now ? { ...d } : undefined;
